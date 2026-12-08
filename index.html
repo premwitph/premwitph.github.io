@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mode="live">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -155,6 +155,11 @@ footer .ebtn{background:#0f140f;color:#e2ebe3;border-color:#1f2c21}
 .mv{position:absolute;left:-8px;top:-8px;z-index:3;display:flex;gap:2px}
 .mv button{width:26px;height:26px;border-radius:50%;border:0;background:var(--acc);color:var(--onacc);font:700 14px/1 sans-serif;cursor:pointer;display:grid;place-items:center}
 .tl .mv,.facts .mv,.more-links .mv{left:auto;right:24px}
+.editing a{position:relative}
+.lk{position:absolute;top:-12px;left:-10px;z-index:4;height:24px;padding:0 8px;border-radius:999px;border:0;background:var(--acc);color:var(--onacc);font:700 11px/1 "Plus Jakarta Sans",sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 4px 10px rgb(0 0 0/.3)}
+#ldlg label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+#ldlg input,#ldlg select{width:100%;min-height:44px;font:16px "Plus Jakarta Sans",sans-serif;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink)}
+#ldlg .hint{font-size:13px;color:var(--mute);margin:8px 0 0;overflow-wrap:anywhere}
 .up input{position:absolute;width:1px;height:1px;opacity:0}
 .dock{position:fixed;right:16px;bottom:16px;z-index:30;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dock .btn{min-height:40px;padding:0 16px;font-size:13px;box-shadow:0 8px 24px rgb(0 0 0/.3)}
@@ -377,6 +382,16 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-
  <button class="btn" type="button" id="reset">Reset edits</button>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<dialog id="ldlg">
+ <h3 style="margin-bottom:4px">Button link</h3>
+ <p style="margin:0;color:var(--mute);font-size:14px">The text on the button stays short. This is where it goes when clicked.</p>
+ <label for="ltype">Type</label>
+ <select id="ltype"><option value="url">Website (LinkedIn, GitHub, file…)</option><option value="mail">Email address</option><option value="sec">Section on this page</option></select>
+ <label for="lval" id="lvalL">Link</label>
+ <input id="lval" autocomplete="off" placeholder="https://www.linkedin.com/in/your-name">
+ <p class="hint" id="lhint"></p>
+ <div class="row"><button class="btn" type="button" id="lNo">Cancel</button><button class="btn solid" type="button" id="lYes">Save link</button></div>
+</dialog>
 <dialog id="dlg">
  <h3 id="dlgT" style="margin-bottom:10px">Page HTML</h3>
  <p id="dlgP" style="margin:0 0 10px;color:var(--mute);font-size:14px"></p>
@@ -458,6 +473,7 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-
    if (s.matches(".scene-slot,.avatar")) { const b = document.createElement("button"); b.type = "button"; b.className = "ui up swap"; b.textContent = "⇄ Swap side"; s.append(b); }
   });
  };
+ const lkBtn = () => { const b = document.createElement("button"); b.type = "button"; b.className = "ui lk"; b.textContent = "🔗 Link"; return b; };
  const mvBtn = () => { const d = document.createElement("span"); d.className = "ui mv"; d.innerHTML = '<button type="button" data-d="-1" aria-label="Move left">‹</button><button type="button" data-d="1" aria-label="Move right">›</button>'; return d; };
  const clean = node => {
   $$(".ui", node).forEach(e => e.remove());
@@ -473,6 +489,7 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-
    [...list.children].forEach(it => it.append(rmBtn(), mvBtn()));
    const a = document.createElement("button"); a.type = "button"; a.className = "ui add"; a.textContent = "+ Add"; list.append(a);
   });
+  $$("a", sec).forEach(a => a.append(lkBtn()));
   $("[contenteditable]", sec)?.focus();
  };
  const save = sec => {
@@ -486,6 +503,8 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-
   const eb = e.target.closest(".ebtn");
   if (eb) { const sec = eb.closest("[data-edit]"); sec.classList.contains("editing") ? exit(sec) : enter(sec); return; }
   if (e.target.closest(".editing a")) e.preventDefault();
+  const lk = e.target.closest(".lk");
+  if (lk) { e.preventDefault(); openLink(lk.parentElement); return; }
   const sw = e.target.closest(".swap");
   if (sw) { sw.closest(".slot").parentElement.classList.toggle("flip"); return; }
   const mv = e.target.closest(".mv button");
@@ -500,7 +519,7 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-
   const add = e.target.closest(".add");
   if (add) {
    const list = add.parentElement, it = document.getElementById(list.dataset.list).content.firstElementChild.cloneNode(true);
-   prep(it); it.append(rmBtn(), mvBtn()); list.insertBefore(it, add);
+   prep(it); it.append(rmBtn(), mvBtn()); (it.matches("a") ? [it] : $$("a", it)).forEach(a => a.append(lkBtn())); list.insertBefore(it, add);
    const f = it.matches("[contenteditable]") ? it : $("[contenteditable]", it);
    if (f) { f.focus(); document.getSelection().selectAllChildren(f); }
   }
@@ -525,6 +544,35 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-
   };
   img.onerror = () => toast("That file could not be read as an image.");
   img.src = url;
+ });
+
+ /* ===== Link editor ===== */
+ const ldlg = $("#ldlg"), ltype = $("#ltype"), lval = $("#lval"), lhint = $("#lhint");
+ let linkEl = null;
+ const ph = {url:["Link","https://www.linkedin.com/in/your-name"], mail:["Email address","name@example.com"], sec:["Section","contact"]};
+ const showType = () => { const [l, p] = ph[ltype.value]; $("#lvalL").textContent = l; lval.placeholder = p; preview(); };
+ const build = () => {
+  const v = lval.value.trim(); if (!v) return "#";
+  if (ltype.value === "mail") return "mailto:" + v.replace(/^mailto:/i, "");
+  if (ltype.value === "sec") return "#" + v.replace(/^#/, "");
+  return /^(https?:|mailto:|tel:|#|\.?\/)/i.test(v) || /^[\w.-]+\.(pdf|html|png|jpg)$/i.test(v) ? v : "https://" + v;
+ };
+ const preview = () => { lhint.textContent = "Will open: " + build(); };
+ const openLink = a => {
+  linkEl = a; const h = a.getAttribute("href") || "";
+  if (/^mailto:/i.test(h)) { ltype.value = "mail"; lval.value = h.slice(7); }
+  else if (h.startsWith("#")) { ltype.value = "sec"; lval.value = h.length > 1 ? h.slice(1) : ""; }
+  else { ltype.value = "url"; lval.value = h; }
+  showType(); ldlg.showModal(); lval.focus();
+ };
+ ltype.addEventListener("change", showType);
+ lval.addEventListener("input", preview);
+ lval.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#lYes").click(); } });
+ $("#lNo").addEventListener("click", () => ldlg.close());
+ $("#lYes").addEventListener("click", () => {
+  const h = build(); linkEl.setAttribute("href", h);
+  if (/^https?:/i.test(h)) { linkEl.target = "_blank"; linkEl.rel = "noopener"; } else { linkEl.removeAttribute("target"); linkEl.removeAttribute("rel"); }
+  ldlg.close(); toast("Link set. Press Done to save.");
  });
 
  /* ===== Dock ===== */
